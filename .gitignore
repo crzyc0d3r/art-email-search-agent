@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+.art/
+data/
+*.sqlite
+*.sqlite-journal
+wandb/
+.venv/
+venv/
+.DS_Store
