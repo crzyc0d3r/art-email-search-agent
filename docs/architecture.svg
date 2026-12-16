@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="873" height="1409" viewBox="0 0 873 1409" role="img" aria-labelledby="title description">
+  <title id="title">Training an email search agent with ART · Architecture and data flow</title>
+  <desc id="description">inbox/corpus.py synthetic emails + facts → inbox/search.py SQLite + FTS5. inbox/corpus.py synthetic emails + facts → scenarios.py question / answer / source. scenarios.py question / answer / source → rollout.py system prompt + question. rollout.py system prompt + question ↔ vLLM serving current LoRA (chat.completions with tools). rollout.py system prompt + question ↔ inbox/search.py SQLite + FTS5 (search_inbox / read_email). rollout.py system prompt + question → TrajectoryGroup K attempts per question. TrajectoryGroup K attempts per question → judge.py - RULER LLM ranks attempts relative to each other. judge.py - RULER LLM ranks attempts relative to each other → GRPO normalise within group reinforce above-average. GRPO normalise within group reinforce above-average → Unsloth LoRA update. Unsloth LoRA update → vLLM serving current LoRA (hot-swap adapter). TrajectoryGroup K attempts per question → Weights and Biases logs / evaluate.py (independent reward verifiable metrics).</desc>
+  <style>
+    svg{--bg:#f8fafc;--outline:#c8d7e6;--surface:#fff;--ink:#102947;--soft:#38516c;--border:#a4b9cf;--inverted:#fff;--slate:#526e8a;--cluster:#eef3f9;--tile:#fff}
+    .blue{color:#255cbd}.green{color:#007569}.violet{color:#6747b3}.amber{color:#aa4d11}.red{color:#af3947}.ink{color:var(--ink)}.gray{color:var(--slate)}
+    .page{fill:var(--bg);stroke:var(--outline);stroke-width:1.8}.panel{fill:var(--cluster);stroke:var(--border);stroke-width:1.5;stroke-dasharray:6 5}
+    .node{fill:var(--surface);stroke:currentColor;stroke-opacity:.62;stroke-width:1.8}
+    text{font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;text-anchor:middle;font-size:18px;font-weight:600;fill:var(--ink)}
+    .sub{font-size:17px;font-weight:400;fill:var(--soft)}.head{font-size:17px;fill:var(--soft)}.badge{font-size:16px;fill:currentColor}
+    .edge,.glyph{stroke:currentColor;stroke-width:2.65;fill:none;stroke-linecap:round;stroke-linejoin:round}
+    .dash{stroke-dasharray:7 6}.edge-bg{stroke:var(--bg);stroke-width:6;fill:none}.arrow{fill:currentColor;stroke:currentColor;stroke-width:1;stroke-linejoin:round}
+    .well{fill:currentColor;fill-opacity:.10}.pill{fill:var(--tile);stroke:currentColor;stroke-opacity:.36;stroke-width:1.2}
+    .ink .node{fill:var(--ink);stroke:var(--ink)}.ink text{fill:var(--inverted)}.ink use{color:var(--inverted)}.ink .well{fill:var(--inverted);fill-opacity:.15}
+    @media(prefers-color-scheme:dark){
+      svg{--bg:#0e1928;--outline:#344862;--surface:#1a2b41;--ink:#e2efff;--soft:#c4d4e9;--border:#526b88;--inverted:#10213a;--slate:#a3bad2;--cluster:#132235;--tile:#14243a}
+      .blue{color:#94baff}.green{color:#64dfc6}.violet{color:#c4adff}.amber{color:#ffbc7f}.red{color:#ff9eac}
+    }
+  </style>
+  <defs>
+    <g id="i-chip" class="glyph"><rect x="9" y="9" width="30" height="30" rx="5"/><path d="M17 17h14v14H17ZM17 3v6m14-6v6m-14 30v6m14-6v6M3 17h6m-6 14h6m30-14h6m-6 14h6"/></g>
+    <g id="i-code" class="glyph"><path d="M14 12 3 24l11 12m20-24 11 12-11 12M29 6 19 42"/></g>
+    <g id="i-db" class="glyph"><ellipse cx="24" cy="10" rx="17" ry="6"/><path d="M7 10v28c0 8 34 8 34 0V10M7 24c0 8 34 8 34 0"/></g>
+    <g id="i-grid" class="glyph"><rect x="5" y="5" width="38" height="38" rx="5"/><path d="M5 17h38M5 30h38M18 5v38m13-38v38"/></g>
+    <g id="i-join" class="glyph"><circle cx="10" cy="8" r="5"/><circle cx="24" cy="40" r="5"/><circle cx="38" cy="8" r="5"/><path d="M10 13c0 12 14 7 14 22m14-22c0 12-14 7-14 22"/></g>
+    <g id="i-loop" class="glyph"><path d="M5 20a19 19 0 0 1 35-7l2 4m0-12v12H30m13 11a19 19 0 0 1-35 7l-2-4m0 12V31h12"/></g>
+    <g id="i-scale" class="glyph"><path d="M24 5v36m-10 1h20M6 12h36M10 12 2 29q8 10 16 0Zm28 0-8 17q8 10 16 0ZM2 29h16m12 0h16"/></g>
+    <g id="i-target" class="glyph"><circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="12"/><circle cx="24" cy="24" r="4" fill="currentColor"/></g>
+  </defs>
+  <rect x="1" y="1" width="871" height="1407" rx="22" class="page"/>
+  <g transform="translate(26 26)">
+    <rect class="panel" x="144" y="363.99" width="359" height="985.01" rx="17"/>
+    <rect class="panel" x="8" y="8" width="589" height="281" rx="17"/>
+    <g class="gray"><path d="M359.31,146.28 C375.13,158.24 392.83,171.63 409.36,184.13" class="edge-bg"/><path d="M359.31,146.28 C375.13,158.24 392.83,171.63 409.36,184.13" class="edge"/><polygon class="arrow" points="411.4,181.15 417.44,190.24 407.05,186.9"/></g>
+    <g class="gray"><path d="M270.55,146.28 C258.26,157.9 244.55,170.86 231.66,183.05" class="edge-bg"/><path d="M270.55,146.28 C258.26,157.9 244.55,170.86 231.66,183.05" class="edge"/><polygon class="arrow" points="234.36,185.46 224.4,189.91 229.41,180.22"/></g>
+    <g class="gray"><path d="M204.81,269.36 C228.77,308.61 266.56,370.53 292.94,413.74" class="edge-bg"/><path d="M204.81,269.36 C228.77,308.61 266.56,370.53 292.94,413.74" class="edge"/><polygon class="arrow" points="295.88,411.65 298.17,422.32 289.73,415.41"/></g>
+    <g class="gray"><path d="M219.4,510.47 C205.26,521.08 192.66,533.83 184,549 47.43,788.33 85.26,912.91 187,1169 197.8,1196.17 217.18,1221.75 236.1,1242.32" class="edge-bg"/><path d="M219.4,510.47 C205.26,521.08 192.66,533.83 184,549 47.43,788.33 85.26,912.91 187,1169 197.8,1196.17 217.18,1221.75 236.1,1242.32" class="edge"/><polygon class="arrow" points="238.69,1239.81 243.19,1249.76 233.47,1244.79"/><polygon class="arrow" points="217.26,507.57 227.78,504.66 221.37,513.49"/></g>
+    <g class="gray"><path d="M354.29,413.83 C379.14,374.77 413.74,320.4 438.62,281.3" class="edge-bg"/><path d="M354.29,413.83 C379.14,374.77 413.74,320.4 438.62,281.3" class="edge"/><polygon class="arrow" points="435.53,279.44 444.11,272.68 441.62,283.31"/><polygon class="arrow" points="357.43,415.6 348.86,422.36 351.35,411.73"/></g>
+    <g class="gray"><path d="M328.24,502.29 C329.68,512.52 331.26,523.8 332.79,534.68" class="edge-bg"/><path d="M328.24,502.29 C329.68,512.52 331.26,523.8 332.79,534.68" class="edge"/><polygon class="arrow" points="336.34,534.02 334.2,544.72 329.2,535.03"/></g>
+    <g class="gray"><path d="M341.59,625.32 C342.9,656.1 344.78,700.44 346.33,736.67" class="edge-bg"/><path d="M341.59,625.32 C342.9,656.1 344.78,700.44 346.33,736.67" class="edge"/><polygon class="arrow" points="349.92,736.25 346.75,746.69 342.71,736.55"/></g>
+    <g class="gray"><path d="M354.99,850.28 C357.06,874.86 358.16,905.08 355,932 354.66,934.87 354.25,937.79 353.79,940.74" class="edge-bg"/><path d="M354.99,850.28 C357.06,874.86 358.16,905.08 355,932 354.66,934.87 354.25,937.79 353.79,940.74" class="edge"/><polygon class="arrow" points="357.37,941.2 351.95,950.67 350.28,939.88"/></g>
+    <g class="gray"><path d="M335.33,1054.45 C334.75,1065.08 334.14,1076.3 333.57,1086.86" class="edge-bg"/><path d="M335.33,1054.45 C334.75,1065.08 334.14,1076.3 333.57,1086.86" class="edge"/><polygon class="arrow" points="337.19,1086.71 333.03,1096.8 329.99,1086.32"/></g>
+    <g class="gray"><path d="M321.67,1169.41 C316,1189.71 308.66,1216.02 302.27,1238.89" class="edge-bg"/><path d="M321.67,1169.41 C316,1189.71 308.66,1216.02 302.27,1238.89" class="edge"/><polygon class="arrow" points="305.74,1239.85 299.5,1248.8 298.8,1237.91"/></g>
+    <g class="violet"><path d="M398.59,625.32 C455.22,661.4 541.08,716.1 601.44,754.55" class="edge-bg"/><path d="M398.59,625.32 C455.22,661.4 541.08,716.1 601.44,754.55" class="edge dash"/><polygon class="arrow" points="603.09,751.33 609.84,759.9 599.22,757.41"/></g>
+    <rect fill="var(--cluster)" x="234" y="12" width="137" height="34" rx="8"/><text x="302.5" y="34.6" class="head">Environment</text>
+    <rect fill="var(--cluster)" x="196.5" y="367.99" width="254" height="34" rx="8"/><text x="323.5" y="390.59" class="head">One training step - train.py</text>
+    <g class="ink"><rect class="node" x="170" y="70" width="280" height="76" rx="14"/><circle class="well" cx="201" cy="108" r="20"/><use xlink:href="#i-grid" transform="translate(187.8,94.8) scale(.55)"/><text x="331" y="102.5" class="main">inbox/corpus.py</text><text x="331" y="125.5" class="sub">synthetic emails + facts</text></g>
+    <g class="green"><rect class="node" x="362.5" y="193" width="215" height="76" rx="14"/><circle class="well" cx="393.5" cy="231" r="20"/><use xlink:href="#i-db" transform="translate(380.3,217.8) scale(.55)"/><text x="491" y="225.5" class="main">inbox/search.py</text><text x="491" y="248.5" class="sub">SQLite + FTS5</text></g>
+    <g class="blue"><rect class="node" x="28.5" y="193" width="307" height="76" rx="14"/><circle class="well" cx="59.5" cy="231" r="20"/><use xlink:href="#i-code" transform="translate(46.3,217.8) scale(.55)"/><text x="203" y="225.5" class="main">scenarios.py</text><text x="203" y="248.5" class="sub">question / answer / source</text></g>
+    <g class="blue"><rect class="node" x="169.5" y="426" width="307" height="76" rx="14"/><circle class="well" cx="200.5" cy="464" r="20"/><use xlink:href="#i-code" transform="translate(187.3,450.8) scale(.55)"/><text x="344" y="458.5" class="main">rollout.py</text><text x="344" y="481.5" class="sub">system prompt + question</text></g>
+    <g class="violet"><rect class="node" x="192.5" y="1253" width="191" height="76" rx="14"/><circle class="well" cx="223.5" cy="1291" r="20"/><use xlink:href="#i-chip" transform="translate(210.3,1277.8) scale(.55)"/><text x="309" y="1285.5" class="main">vLLM serving</text><text x="309" y="1308.5" class="sub">current LoRA</text></g>
+    <g class="violet"><rect class="node" x="197" y="549" width="286" height="76" rx="14"/><circle class="well" cx="228" cy="587" r="20"/><use xlink:href="#i-target" transform="translate(214.8,573.8) scale(.55)"/><text x="361" y="581.5" class="main">TrajectoryGroup</text><text x="361" y="604.5" class="sub">K attempts per question</text></g>
+    <g class="violet"><rect class="node" x="218.5" y="751" width="261" height="99" rx="14"/><circle class="well" cx="249.5" cy="800.5" r="20"/><use xlink:href="#i-scale" transform="translate(236.3,787.3) scale(.55)"/><text x="370" y="783.5" class="main">judge.py - RULER</text><text x="370" y="806.5" class="sub">LLM ranks attempts</text><text x="370" y="829.5" class="sub">relative to each other</text></g>
+    <g class="green"><rect class="node" x="193.5" y="955" width="289" height="99" rx="14"/><circle class="well" cx="224.5" cy="1004.5" r="20"/><use xlink:href="#i-join" transform="translate(211.3,991.3) scale(.55)"/><text x="359" y="987.5" class="main">GRPO</text><text x="359" y="1010.5" class="sub">normalise within group</text><text x="359" y="1033.5" class="sub">reinforce above-average</text></g>
+    <g class="violet"><rect class="node" x="200.5" y="1101" width="261" height="68" rx="14"/><circle class="well" cx="231.5" cy="1135" r="20"/><use xlink:href="#i-loop" transform="translate(218.3,1121.8) scale(.55)"/><text x="352" y="1141" class="main">Unsloth LoRA update</text></g>
+    <g class="violet"><rect class="node" x="523" y="762.5" width="298" height="76" rx="14"/><circle class="well" cx="554" cy="800.5" r="20"/><use xlink:href="#i-scale" transform="translate(540.8,787.3) scale(.55)"/><text x="693" y="795" class="main">Weights and Biases logs /</text><text x="693" y="818" class="main">evaluate.py</text></g>
+    <g class="gray"><rect class="pill" x="110.89" y="877" width="155" height="51" rx="10"/><text x="188.39" y="897.6" class="badge">chat.completions</text><text x="188.39" y="918.6" class="badge">with tools</text></g>
+    <g class="gray"><rect class="pill" x="430.56" y="301" width="134" height="51" rx="10"/><text x="497.56" y="321.6" class="badge">search_inbox /</text><text x="497.56" y="342.6" class="badge">read_email</text></g>
+    <g class="gray"><rect class="pill" x="318.62" y="1196" width="159" height="30" rx="10"/><text x="398.12" y="1216.6" class="badge">hot-swap adapter</text></g>
+    <g class="violet"><rect class="pill" x="559.14" y="652" width="155" height="72" rx="10"/><text x="636.64" y="672.6" class="badge">independent</text><text x="636.64" y="693.6" class="badge">reward</text><text x="636.64" y="714.6" class="badge">verifiable metrics</text></g>
+  </g>
+</svg>

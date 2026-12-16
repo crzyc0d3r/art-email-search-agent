@@ -1,10 +1,12 @@
-# art-email-search-agent
+# Training an email search agent with ART
 
 Teach a small open-weight model (Qwen 2.5 7B by default) to answer questions
 by **searching an inbox with tools**, using reinforcement learning with
 [ART — Agent Reinforcement Trainer](https://github.com/OpenPipe/ART):
 GRPO for the policy update and **RULER** (Relative Universal LLM-Elicited
 Rewards) as the reward signal, so no hand-written reward function is needed.
+
+[Run the project](#run-it) · [Code map](#code-map)
 
 The agent gets three tools — `search_inbox`, `read_email`,
 `return_final_answer` — and a question such as *"How much is the March 2024
@@ -49,41 +51,22 @@ so training can run judge-free with `--judge none`.
 
 | File | Responsibility |
 | --- | --- |
-| `inbox/corpus.py` | Deterministic synthetic inbox generator: ~200 emails for one owner (invoices, meeting syncs, flights, hotels, shipments, HR, subscriptions, deadlines, noise), each fact-bearing email with several look-alike distractors. Records the **facts** every email contains → verifiable answers. |
-| `inbox/search.py` | `InboxDB`: SQLite store with FTS5 full-text search (BM25 ranking; LIKE fallback if FTS5 is unavailable). Implements the two read-only operations `search_inbox()` and `read_email()`. |
-| `scenarios.py` | Turns facts into `Scenario` objects (question, reference answer, aliases, source id) with a stratified train/validation split and deterministic batching per step. |
-| `tools.py` | OpenAI function-calling schemas for the three tools and `execute_tool()`, which runs a call against the DB and returns the JSON the model sees. |
-| `rollout.py` | **The episode.** System prompt → tool-calling loop (≤ `max_turns`) → final answer. Records every message/choice in an ART `Trajectory`, tracks metrics (searches, reads, source found, turns) and computes the independent reward. Works with any object exposing `openai_client()` / `get_inference_name()`. |
-| `judge.py` | `ruler_judge()` — ART's `ruler_score_group` (relative LLM judge). `heuristic_judge()` — offline stand-in with the same contract. `group_advantages()` — the GRPO within-group normalisation, for display. |
-| `train.py` | **The training loop** with ART: `TrainableModel` + `LocalBackend` (vLLM + Unsloth), `gather_trajectory_groups(after_each=RULER)`, GRPO update, periodic validation, W&B logging. Resumes from the last checkpoint. |
-| `evaluate.py` | Accuracy / hallucination / abstention / source-citation report for any OpenAI-compatible endpoint (hosted model, vLLM checkpoint) or the mock policy. |
-| `mock_policy.py` | `MockModel`: scripted OpenAI-compatible policy with a `skill` knob, returning real `openai` response objects. Lets the full rollout path run on CPU with no keys. |
-| `offline_demo.py` | CPU-only dry run: groups of attempts, independent vs. judge scores, GRPO advantages; `--compare` shows the reward separating weak from strong policies. |
-| `trajectory_compat.py` | Uses `art.Trajectory` / `art.TrajectoryGroup` when ART is installed, otherwise minimal look-alikes so the offline path has no heavy dependencies. |
+| [`inbox/corpus.py`](inbox/corpus.py) | Deterministic synthetic inbox generator: ~200 emails for one owner (invoices, meeting syncs, flights, hotels, shipments, HR, subscriptions, deadlines, noise), each fact-bearing email with several look-alike distractors. Records the **facts** every email contains → verifiable answers. |
+| [`inbox/search.py`](inbox/search.py) | `InboxDB`: SQLite store with FTS5 full-text search (BM25 ranking; LIKE fallback if FTS5 is unavailable). Implements the two read-only operations `search_inbox()` and `read_email()`. |
+| [`scenarios.py`](scenarios.py) | Turns facts into `Scenario` objects (question, reference answer, aliases, source id) with a stratified train/validation split and deterministic batching per step. |
+| [`tools.py`](tools.py) | OpenAI function-calling schemas for the three tools and `execute_tool()`, which runs a call against the DB and returns the JSON the model sees. |
+| [`rollout.py`](rollout.py) | **The episode.** System prompt → tool-calling loop (≤ `max_turns`) → final answer. Records every message/choice in an ART `Trajectory`, tracks metrics (searches, reads, source found, turns) and computes the independent reward. Works with any object exposing `openai_client()` / `get_inference_name()`. |
+| [`judge.py`](judge.py) | `ruler_judge()` — ART's `ruler_score_group` (relative LLM judge). `heuristic_judge()` — offline stand-in with the same contract. `group_advantages()` — the GRPO within-group normalisation, for display. |
+| [`train.py`](train.py) | **The training loop** with ART: `TrainableModel` + `LocalBackend` (vLLM + Unsloth), `gather_trajectory_groups(after_each=RULER)`, GRPO update, periodic validation, W&B logging. Resumes from the last checkpoint. |
+| [`evaluate.py`](evaluate.py) | Accuracy / hallucination / abstention / source-citation report for any OpenAI-compatible endpoint (hosted model, vLLM checkpoint) or the mock policy. |
+| [`mock_policy.py`](mock_policy.py) | `MockModel`: scripted OpenAI-compatible policy with a `skill` knob, returning real `openai` response objects. Lets the full rollout path run on CPU with no keys. |
+| [`offline_demo.py`](offline_demo.py) | CPU-only dry run: groups of attempts, independent vs. judge scores, GRPO advantages; `--compare` shows the reward separating weak from strong policies. |
+| [`trajectory_compat.py`](trajectory_compat.py) | Uses `art.Trajectory` / `art.TrajectoryGroup` when ART is installed, otherwise minimal look-alikes so the offline path has no heavy dependencies. |
 | `tests/` | Corpus consistency, search/tool behaviour, answer matching, rollout transcript shape, reward bounds, judge ordering. |
 
 ## How the pieces fit
 
-```mermaid
-flowchart LR
-    subgraph ENV[Environment]
-        C["inbox/corpus.py<br/>synthetic emails + facts"] --> DB[("inbox/search.py<br/>SQLite + FTS5")]
-        C --> S["scenarios.py<br/>question / answer / source"]
-    end
-
-    subgraph STEP[One training step - train.py]
-        S --> R["rollout.py<br/>system prompt + question"]
-        R <-->|"chat.completions<br/>with tools"| V["vLLM serving<br/>current LoRA"]
-        R <-->|"search_inbox / read_email"| DB
-        R --> G["TrajectoryGroup<br/>K attempts per question"]
-        G --> J["judge.py - RULER<br/>LLM ranks attempts<br/>relative to each other"]
-        J --> A["GRPO<br/>normalise within group<br/>reinforce above-average"]
-        A --> U["Unsloth LoRA update"]
-        U -->|"hot-swap adapter"| V
-    end
-
-    G -.->|"independent reward<br/>verifiable metrics"| W["Weights and Biases logs / evaluate.py"]
-```
+![Training an email search agent with ART · Architecture and data flow](docs/architecture.svg)
 
 The offline path swaps two boxes and keeps everything else: `mock_policy.py`
 stands in for vLLM, `heuristic_judge` stands in for RULER.
